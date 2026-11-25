@@ -76,7 +76,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         container.scheduler.scheduleNext()
         viewModelScope.launch {
-            repository.recordBotMessage("${result.persona.hello} Tới giờ là mình nhắc, bạn cứ yên tâm làm việc nhé!")
+            // The greeting is in the persona's own voice; a generic tail would mix up its pronouns.
+            repository.recordBotMessage(result.persona.hello)
         }
     }
 

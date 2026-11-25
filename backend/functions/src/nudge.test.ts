@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { InvalidInputError, parseGeminiResponse, parseNudgeInput } from "./nudge";
 
-const validInput = { personaId: "boss", timeContext: "15:15 chiều thứ 6", currentMl: 600, targetMl: 2000 };
+const validInput = { personaId: "crush", timeContext: "15:15 chiều thứ 6", currentMl: 600, targetMl: 2000 };
 
 test("accepts the exact shape the app sends", () => {
   assert.deepEqual(parseNudgeInput(validInput), validInput);

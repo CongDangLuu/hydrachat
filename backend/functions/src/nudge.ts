@@ -17,10 +17,11 @@ export class InvalidInputError extends Error {}
 
 // Must stay in sync with Persona.promptRole in app/src/main/java/com/hydrachat/app/domain/Persona.kt.
 export const PERSONA_ROLES: Readonly<Record<string, string>> = {
-  boss: "Sếp khó tính nhưng quan tâm",
   crush: "Crush ngọt ngào",
   genz: "Bạn thân Gen Z bắt trend",
   sprout: "Bé Mầm Cây đáng yêu",
+  cat: "Mèo hoàng thượng chảnh chọe, xưng trẫm, gọi người dùng là sen",
+  coworker: "Đồng nghiệp bàn bên thân thiện, xưng tui, hay rủ đi lấy nước",
 };
 
 // Same shape as HydrationMath.timeContext on the client, e.g. "15:15 chiều thứ 6".
