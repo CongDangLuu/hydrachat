@@ -27,8 +27,8 @@ data class OnboardingResult(
     val persona: Persona,
     val weightKg: Int,
     val isAge55Plus: Boolean,
-    val workStartMinute: Int,
-    val workEndMinute: Int,
+    val wakeMinute: Int,
+    val bedMinute: Int,
     val cupMl: Int,
 )
 
@@ -70,8 +70,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 isAge55Plus = result.isAge55Plus,
                 targetMl = HydrationMath.dailyTargetMl(result.weightKg, result.isAge55Plus),
                 cupMl = result.cupMl,
-                workStartMinute = result.workStartMinute,
-                workEndMinute = result.workEndMinute,
+                wakeMinute = result.wakeMinute,
+                bedMinute = result.bedMinute,
             )
         }
         container.scheduler.scheduleNext()
@@ -86,8 +86,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         container.scheduler.scheduleNext()
     }
 
+    /** Like [updateSchedule], but ignores a change that would leave less than an hour for reminders. */
+    fun updateScheduleIfWindowFits(transform: (UserSettings) -> UserSettings) {
+        val window = transform(settings.value).schedule
+        if (window.endMinute - window.startMinute < HydrationMath.MIN_WINDOW_MINUTES) return
+        updateSchedule(transform)
+    }
+
     fun updateSettings(transform: (UserSettings) -> UserSettings) {
         container.settings.update(transform)
+    }
+
+    private val sending = MutableStateFlow(false)
+
+    /** True while a typed message waits for the persona's answer. */
+    val isSending: StateFlow<Boolean> = sending
+
+    fun sendMessage(text: String) {
+        val message = text.trim().take(HydrationMath.MAX_CHAT_MESSAGE_LENGTH)
+        if (message.isEmpty() || sending.value) return
+        sending.value = true
+        viewModelScope.launch {
+            try {
+                repository.sendUserMessage(message)
+            } finally {
+                sending.value = false
+            }
+        }
     }
 
     fun logDrink(amountMl: Int) {
