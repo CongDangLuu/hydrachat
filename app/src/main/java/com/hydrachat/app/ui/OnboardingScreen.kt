@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.hydrachat.app.ai.NudgeContent
 import com.hydrachat.app.domain.HydrationMath
 import com.hydrachat.app.domain.Persona
 import com.hydrachat.app.domain.StoreCatalog
@@ -162,7 +161,6 @@ fun OnboardingScreen(viewModel: MainViewModel) {
             }
             OnboardingStep.Permissions -> PermissionStep(
                 viewModel = viewModel,
-                persona = persona,
                 onFinish = {
                     viewModel.finishOnboarding(
                         OnboardingResult(persona, weightKg, isAge55Plus, wakeMinute, bedMinute, cupMl),
@@ -239,12 +237,11 @@ private fun ChipChoices(labels: List<String>, onPick: (Int) -> Unit) {
 }
 
 @Composable
-private fun PermissionStep(viewModel: MainViewModel, persona: Persona, onFinish: () -> Unit) {
+private fun PermissionStep(viewModel: MainViewModel, onFinish: () -> Unit) {
     val context = LocalContext.current
     var canOverlay by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
     var canNotify by remember { mutableStateOf(ReminderNotifier.canPost(context)) }
     var canExact by remember { mutableStateOf(viewModel.canScheduleExact()) }
-    var isWelcomeShown by remember { mutableStateOf(false) }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         canNotify = it
     }
@@ -253,13 +250,6 @@ private fun PermissionStep(viewModel: MainViewModel, persona: Persona, onFinish:
         canOverlay = Settings.canDrawOverlays(context)
         canNotify = ReminderNotifier.canPost(context)
         canExact = viewModel.canScheduleExact()
-    }
-    // Instant check: the first bubble pops up as soon as the overlay permission is granted.
-    LaunchedEffect(canOverlay) {
-        if (canOverlay && !isWelcomeShown) {
-            isWelcomeShown = true
-            viewModel.showWelcomeBubble(welcomeNudge(persona))
-        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -302,8 +292,3 @@ fun Context.openSettings(action: String) {
         startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
-
-private fun welcomeNudge(persona: Persona) = NudgeContent(
-    chatText = "${persona.hello} Bong bóng của mình sẽ hiện như thế này mỗi lần tới giờ uống nước!",
-    quickReplyText = "Uống ly đầu tiên 🥤",
-)

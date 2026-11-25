@@ -213,8 +213,6 @@ the Firestore database (the proxy keeps a per-user daily quota of 30 nudges in `
   before release.
 - The chat prompt and schema are duplicated in `GeminiChat.kt` and `backend/functions/src/chat.ts`;
   keep them in sync (R2 can share the client side).
-- The onboarding welcome bubble shows default cup and target (250 ml, 2,000 ml) instead of the chosen
-  ones, because it is shown before onboarding saves the settings.
 - Typed chat messages (and the last 8 messages) are sent to Gemini; the privacy policy for R6 must say so.
 - Android logs "Bubbles work best with icons of TYPE_URI or TYPE_URI_ADAPTIVE_BITMAP"; switch the
   persona icon to a `content://` URI (FileProvider) before Android requires it.

@@ -5,7 +5,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hydrachat.app.HydraApp
 import com.hydrachat.app.ai.NudgeContent
-import com.hydrachat.app.bubble.BubbleService
 import com.hydrachat.app.data.ChatMessage
 import com.hydrachat.app.data.UserSettings
 import com.hydrachat.app.data.WaterLog
@@ -118,11 +117,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun logDrink(amountMl: Int) {
         viewModelScope.launch { repository.logDrink(amountMl) }
-    }
-
-    /** Onboarding demo of the reminder bubble; regular reminders skip it while the app is open. */
-    fun showWelcomeBubble(nudge: NudgeContent) {
-        BubbleService.show(getApplication(), nudge)
     }
 
     /** The in-app test button: posts a reminder line straight into the chat room. */
