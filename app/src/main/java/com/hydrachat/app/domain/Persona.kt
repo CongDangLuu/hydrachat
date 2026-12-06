@@ -43,7 +43,7 @@ enum class Persona(
         displayName = "Anh người yêu gia trưởng",
         emoji = "😎",
         tagline = "Hay ra lệnh, nhưng chiều ngầm",
-        hello = "từ giờ anh nhắc em uống nước. anh nói là phải nghe đó",
+        hello = "từ giờ anh lo vụ nhắc em uống nước. em chỉ cần nghe lời anh là được",
     ),
     Babe(
         id = "babe",

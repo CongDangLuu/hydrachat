@@ -153,10 +153,13 @@ fun OnboardingScreen(viewModel: MainViewModel) {
                 val until = HydrationMath.formatMinuteOfDay(window.endMinute)
                 answer(
                     "$cupMl ml",
-                    "Chốt! Mục tiêu $target ml/ngày ≈ $cups cốc, " +
-                        "mình nhắc từ $from đến $until mỗi ngày.\n" +
-                        "Cho phép mình nổi bong bóng trên màn hình để nhắc bạn mà không cần mở app nhé!",
+                    "Chốt! Mục tiêu $target ml/ngày ≈ $cups cốc, mình nhắc từ $from đến $until mỗi ngày.",
                     OnboardingStep.Permissions,
+                )
+                // A separate bubble keeps the summary and the permission request short on small screens.
+                messages += OnboardingMessage(
+                    "Cho phép mình nổi bong bóng trên màn hình để nhắc bạn mà không cần mở app nhé!",
+                    false,
                 )
             }
             OnboardingStep.Permissions -> PermissionStep(
