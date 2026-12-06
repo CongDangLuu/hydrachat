@@ -1,5 +1,7 @@
 /** Prompt building, input validation and the Gemini call for one reminder line. */
 
+import { isKnownPersona, nudgeInstruction } from "./prompts";
+
 export interface NudgeInput {
   personaId: string;
   timeContext: string;
@@ -15,15 +17,6 @@ export interface NudgeContent {
 
 export class InvalidInputError extends Error {}
 
-// Must stay in sync with Persona.promptRole in app/src/main/java/com/hydrachat/app/domain/Persona.kt.
-export const PERSONA_ROLES: Readonly<Record<string, string>> = {
-  crush: "Crush ngọt ngào",
-  genz: "Bạn thân Gen Z bắt trend",
-  sprout: "Bé Mầm Cây đáng yêu",
-  cat: "Mèo hoàng thượng chảnh chọe, xưng trẫm, gọi người dùng là sen",
-  coworker: "Đồng nghiệp bàn bên thân thiện, xưng tui, hay rủ đi lấy nước",
-};
-
 // Same shape as HydrationMath.timeContext on the client, e.g. "15:15 chiều thứ 6".
 const TIME_CONTEXT_PATTERN = /^([01]\d|2[0-3]):[0-5]\d (sáng|trưa|chiều|tối) (thứ [2-7]|chủ nhật)$/u;
 const MAX_CURRENT_ML = 20_000;
@@ -35,10 +28,6 @@ const MODEL = "gemini-3.5-flash-lite";
 const ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
 const TIMEOUT_MS = 15_000;
 const TEMPERATURE = 0.9;
-const SYSTEM_INSTRUCTION =
-  "Bạn là người bạn ảo nhắc uống nước qua bong bóng chat. Viết tin nhắn tiếng Việt tự nhiên, " +
-  "ngắn gọn dưới 25 từ, đúng vai diễn, bắt trend nhẹ nhàng. Không chào hỏi rườm rà. " +
-  "Luôn trả về định dạng JSON theo đúng schema quy định.";
 
 export function isIntInRange(value: unknown, min: number, max: number): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
@@ -48,10 +37,7 @@ export function isIntInRange(value: unknown, min: number, max: number): value is
 export function parseNudgeInput(data: unknown): NudgeInput {
   if (typeof data !== "object" || data === null) throw new InvalidInputError("Body must be an object");
   const { personaId, timeContext, currentMl, targetMl } = data as Record<string, unknown>;
-  // hasOwn, not `in`: inherited keys like "__proto__" or "toString" must not pass.
-  if (typeof personaId !== "string" || !Object.hasOwn(PERSONA_ROLES, personaId)) {
-    throw new InvalidInputError("Unknown personaId");
-  }
+  if (!isKnownPersona(personaId)) throw new InvalidInputError("Unknown personaId");
   const normalizedTime = typeof timeContext === "string" ? timeContext.normalize("NFC") : "";
   if (!TIME_CONTEXT_PATTERN.test(normalizedTime)) throw new InvalidInputError("Invalid timeContext");
   if (!isIntInRange(currentMl, 0, MAX_CURRENT_ML)) throw new InvalidInputError("Invalid currentMl");
@@ -61,12 +47,12 @@ export function parseNudgeInput(data: unknown): NudgeInput {
 
 export function buildRequestBody(input: NudgeInput): object {
   const userPrompt =
-    `Vai diễn: ${PERSONA_ROLES[input.personaId]} | Thời điểm: ${input.timeContext} | ` +
+    `Thời điểm: ${input.timeContext} | ` +
     `Tiến độ: ${input.currentMl} / ${input.targetMl} ml. ` +
     "Hãy nhắn 1 tin nhắc uống nước và 1 câu khen khi người dùng đã uống.";
   const stringField = (description: string) => ({ type: "STRING", description });
   return {
-    systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+    systemInstruction: { parts: [{ text: nudgeInstruction(input.personaId) }] },
     contents: [{ role: "user", parts: [{ text: userPrompt }] }],
     generationConfig: {
       temperature: TEMPERATURE,

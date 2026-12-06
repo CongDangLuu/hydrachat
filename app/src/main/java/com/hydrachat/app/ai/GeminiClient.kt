@@ -21,14 +21,13 @@ import java.net.URL
 
 data class NudgeRequest(
     val personaId: String,
-    val personaRole: String,
     val timeContext: String,
     val currentMl: Int,
     val targetMl: Int,
 )
 
 /** Calls the Gemini REST API with a JSON response schema (structured output). */
-class GeminiClient {
+class GeminiClient(private val prompts: PromptLibrary) {
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun generateNudge(apiKey: String, request: NudgeRequest): Result<NudgeContent> = call {
@@ -38,7 +37,7 @@ class GeminiClient {
     }
 
     suspend fun generateChatReply(apiKey: String, request: ChatRequest): Result<ChatReply> = call {
-        val body = buildChatBody(request).toString()
+        val body = buildChatBody(request, prompts.chatInstruction(request.context.personaId)).toString()
         parseChatReply(json.decodeFromString<ChatReply>(structuredText(post(apiKey, body))))
     }
 
@@ -87,7 +86,7 @@ class GeminiClient {
 
     private fun buildBody(request: NudgeRequest): JsonObject = buildJsonObject {
         putJsonObject("systemInstruction") {
-            putJsonArray("parts") { addJsonObject { put("text", SYSTEM_INSTRUCTION) } }
+            putJsonArray("parts") { addJsonObject { put("text", prompts.nudgeInstruction(request.personaId)) } }
         }
         putJsonArray("contents") {
             addJsonObject {
@@ -122,7 +121,7 @@ class GeminiClient {
     }
 
     private fun userPrompt(request: NudgeRequest): String =
-        "Vai diễn: ${request.personaRole} | Thời điểm: ${request.timeContext} | " +
+        "Thời điểm: ${request.timeContext} | " +
             "Tiến độ: ${request.currentMl} / ${request.targetMl} ml. " +
             "Hãy nhắn 1 tin nhắc uống nước và 1 câu khen khi người dùng đã uống."
 
@@ -131,9 +130,5 @@ class GeminiClient {
         const val ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent"
         const val TIMEOUT_MS = 15_000
         const val TEMPERATURE = 0.9
-        const val SYSTEM_INSTRUCTION =
-            "Bạn là người bạn ảo nhắc uống nước qua bong bóng chat. Viết tin nhắn tiếng Việt tự nhiên, " +
-                "ngắn gọn dưới 25 từ, đúng vai diễn, bắt trend nhẹ nhàng. Không chào hỏi rườm rà. " +
-                "Luôn trả về định dạng JSON theo đúng schema quy định."
     }
 }

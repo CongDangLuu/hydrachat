@@ -6,8 +6,8 @@
     "node": "22"
   },
   "scripts": {
-    "build": "tsc",
-    "test": "tsc && node --test \"lib/**/*.test.js\"",
+    "build": "tsc && node scripts/copy-prompts.js",
+    "test": "npm run build && node --test \"lib/**/*.test.js\"",
     "serve": "npm run build && firebase emulators:start --only functions",
     "deploy": "firebase deploy --only functions"
   },

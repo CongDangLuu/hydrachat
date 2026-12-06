@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class UserSettings(
     val isOnboarded: Boolean = false,
-    val personaId: String = Persona.GenZ.id,
+    val personaId: String = Persona.Bestie.id,
     val weightKg: Int = 60,
     val isAge55Plus: Boolean = false,
     // Values equal to the default are not stored, so changing this would silently move existing users' targets.

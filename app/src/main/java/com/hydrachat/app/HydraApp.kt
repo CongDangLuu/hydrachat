@@ -3,6 +3,7 @@ package com.hydrachat.app
 import android.app.Application
 import com.hydrachat.app.ai.GeminiClient
 import com.hydrachat.app.ai.OfflineLines
+import com.hydrachat.app.ai.PromptLibrary
 import com.hydrachat.app.ai.ProxyClient
 import com.hydrachat.app.data.HydraDatabase
 import com.hydrachat.app.data.HydraRepository
@@ -19,7 +20,7 @@ class AppContainer(app: Application) {
     val settings = SettingsStore(app)
     val database = HydraDatabase.create(app)
     val proxy = ProxyClient(app)
-    val repository = HydraRepository(database, settings, OfflineLines(app), GeminiClient(), proxy)
+    val repository = HydraRepository(database, settings, OfflineLines(app), GeminiClient(PromptLibrary.fromAssets(app)), proxy)
     val scheduler = ReminderScheduler(app, settings, repository::isAiAvailable)
     val screenVisibility = ScreenVisibility()
 }

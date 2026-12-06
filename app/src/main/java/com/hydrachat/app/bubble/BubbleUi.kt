@@ -68,7 +68,7 @@ data class PanelMessage(val text: String, val isFromUser: Boolean, val isFromAi:
 /** Observable state shared by the overlay windows of one reminder. */
 class BubbleUiState {
     var nudge by mutableStateOf(NudgeContent("", ""))
-    var persona by mutableStateOf(Persona.GenZ)
+    var persona by mutableStateOf(Persona.Bestie)
     var skin by mutableStateOf<StoreItem>(StoreCatalog.skin(StoreCatalog.DEFAULT_SKIN_ID))
     var totalMl by mutableIntStateOf(0)
     var targetMl by mutableIntStateOf(1)

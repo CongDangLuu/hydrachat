@@ -75,7 +75,7 @@ private const val MAX_TYPED_DIGITS = 3
 @Composable
 fun OnboardingScreen(viewModel: MainViewModel) {
     var step by remember { mutableStateOf(OnboardingStep.PickPersona) }
-    var persona by remember { mutableStateOf(Persona.GenZ) }
+    var persona by remember { mutableStateOf(Persona.Bestie) }
     var weightKg by remember { mutableIntStateOf(60) }
     var isAge55Plus by remember { mutableStateOf(false) }
     var wakeMinute by remember { mutableIntStateOf(wakeOptions[3]) }

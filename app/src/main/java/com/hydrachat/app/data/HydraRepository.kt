@@ -169,7 +169,6 @@ class HydraRepository(
         val current = settings.current
         return NudgeRequest(
             personaId = current.persona.id,
-            personaRole = current.persona.promptRole,
             timeContext = HydrationMath.timeContext(atMillis, ZoneId.systemDefault()),
             currentMl = todayTotalMl(),
             targetMl = current.targetMl,
