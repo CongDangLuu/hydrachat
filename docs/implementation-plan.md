@@ -6,23 +6,30 @@ Companion to the product/design doc [`Nhắc uống nước.md`](Nh%E1%BA%AFc%20
 + Compose Multiplatform codebase. The Android MVP exists; the foundation work (phases 1–4) is done;
 the release work (phases R1–R6) is next.
 
-## 1. Current status (as of commit `ac1cb96`)
+## 1. Current status (as of commit `4d05263`, branch `feature/natural-offline-lines`)
 
-| Area from the design doc | Status | Where |
+| Area | Status | Where |
 |---|---|---|
-| Conversational onboarding (persona → weight → work hours → cup → permissions, welcome bubble) | Done (Android) | `ui/OnboardingScreen.kt` |
-| Floating chat head (WindowManager overlay, badge, preview, sound, edge snap, drag-to-dismiss) | Done (Android) | `bubble/BubbleService.kt`, `bubble/BubbleUi.kt` |
-| Mini chat panel with quick replies (cup / 100 ml sip / snooze 20 min), auto-collapse 1.5 s | Done (Android) | `bubble/BubbleUi.kt` |
-| Fallback without overlay permission: conversation notification + Android system bubble | Done (Android) | `bubble/BubbleActivity.kt`, `reminder/ReminderNotifier.kt` |
-| Exact alarms with inexact fallback, re-armed after reboot / time change | Done (Android) | `reminder/ReminderScheduler.kt`, `BootReceiver` |
+| Conversational onboarding: persona → typed weight → age → wake-up → bedtime → cup → permissions | Done (Android) | `ui/OnboardingScreen.kt` |
+| Eight personas: Bestie cà khịa, Đồng nghiệp bàn bên, Người lạ vibe chill, Người yêu hay dỗi, Anh người yêu gia trưởng, Bé người yêu dễ thương, Mèo Hoàng Thượng, Bé Mầm Cây | Done | `domain/Persona.kt` |
+| Daily target from weight and age (35 ml/kg under 55, 30 ml/kg from 55), clamped to 1,500–3,000 ml | Done | `domain/HydrationMath.kt`, `reports/` |
+| Reminders from wake-up until 2 h before bedtime; exact alarms with inexact fallback; re-armed after reboot | Done (Android) | `reminder/` |
+| Floating chat head + mini chat panel: quick replies (cup / sip / snooze 20 min) and a text box | Done (Android) | `bubble/` |
+| Without the overlay permission: conversation notification + Android system bubble | Done (Android) | `bubble/BubbleActivity.kt`, `reminder/ReminderNotifier.kt` |
+| While the app is open: no bubble; the reminder goes into the chat room | Done | `reminder/ReminderReceiver.kt` |
 | Anti-annoyance: Do Not Disturb, landscape, user-selected apps in foreground → defer 10 min | Done (Android) | `reminder/ContextDetector.kt` |
-| Gemini structured output + 5-minute prefetch | Done (Android) | `ai/GeminiClient.kt`, `ai/ProxyClient.kt` |
-| Gemini key protection: Firebase callable + App Check | Code done, not deployed | `backend/functions` |
-| Offline line library (200 lines, 40 quests) | Done | `assets/offline_lines.json` |
-| In-app tabs: chat & plant / quests & store / stats & settings | Done (Android) | `ui/*Screen.kt` |
-| Tests | Minimal | `HydrationMathTest`, backend `nudge.test.ts` |
+| Gemini (`gemini-3.5-flash-lite`): reminder line + praise prefetched; in-character chat replies; drinks mentioned in chat are logged; AI lines labelled "✨ Tạo bởi Gemini". Shared guardrails, per-persona prompts (voice, pronouns, do/don't, examples) and task rules live in one file used by the app and the backend | Done (Android); chat path and new prompts not yet tested with a key | `ai/`, `assets/prompts.json` |
+| Gemini proxy: callables `generateNudge` + `chatReply`, App Check, anonymous auth, 30 calls/day per user | Code done, not deployed | `backend/functions` |
+| Offline library: 8 personas × (30 lines, 6 quick replies, 8 praise lines), 2 packs × 20 | Done | `assets/offline_lines.json` |
+| Tabs: chat room & plant / daily quests & store / stats & settings | Done (Android) | `ui/*Screen.kt` |
+| Tests | 13 Android unit tests, 13 backend tests | `app/src/test`, `backend/functions/src` |
 | iOS app | Not started | — |
-| Store readiness (targetSdk 36, signing, R8, store declarations) | Not started | — |
+| Store readiness | targetSdk 36 done; signing, R8, store declarations not done; `versionName` still `0.1.0` | — |
+
+Removed since the first plan: the "Sếp khó tính" persona, mini-quests (stretch tasks), work-hour
+scheduling (replaced by the wake/bed window) and the onboarding welcome bubble. "Crush ngọt ngào" became
+"Người yêu hay dỗi" and "Gen Z bắt trend" became "Bestie cà khịa"; both keep their ids (`crush`, `genz`), so
+stored settings carry over.
 
 ## 2. Decisions
 
@@ -193,6 +200,8 @@ the Firestore database (the proxy keeps a per-user daily quota of 30 nudges in `
 | R1 Android toolchain | Done | API 35 emulator: app starts, existing Room data opens, system bubble posts; no API 36 image tested yet |
 | v1.0 product changes (tag `v1.0`) | Done | API 35 emulator: age-based target (35/30 ml/kg, clamped 1,500–3,000 ml), Gemini label, Gemini praise after a drink, no bubble while the app is open, mini-quests removed |
 | Chat input + reminder window (`feature/chat-input`) | Done, not merged | API 35 emulator: typed messages in chat room and overlay bubble, offline reply, Back closes the panel, typed weight/age in onboarding, wake-to-bedtime window. Not verified: Gemini chat replies and drink logging from chat (no key on the test device), full soft keyboard over the bubble panel |
+| Natural offline lines + persona change (`feature/natural-offline-lines`) | Done, not merged | Offline lines rewritten to read like real chat; boss persona replaced; onboarding welcome bubble dropped |
+| Eight personas + shared prompt file (`feature/natural-offline-lines`) | Done, not merged | Unit tests only (prompt coverage, offline library coverage, backend system instruction). Not yet checked in the app UI or with a Gemini key |
 | R2 KMP restructure | Not started | — |
 | R3 CI | Not started | — |
 | R4 iOS app | Not started | — |
@@ -211,12 +220,12 @@ the Firestore database (the proxy keeps a per-user daily quota of 30 nudges in `
 **Follow-ups**
 - Chat replies share the proxy's 30-call daily quota with reminders; raise it or give chat its own quota
   before release.
-- The chat prompt and schema are duplicated in `GeminiChat.kt` and `backend/functions/src/chat.ts`;
-  keep them in sync (R2 can share the client side).
+- Prompts are shared through `app/src/main/assets/prompts.json` (the backend build copies it), but the
+  response schemas are still duplicated in `GeminiClient.kt`/`GeminiChat.kt` and `nudge.ts`/`chat.ts`.
+- Prompt changes reach users through two paths: an app update (personal-key users) and a backend
+  deploy (proxy users).
 - Typed chat messages (and the last 8 messages) are sent to Gemini; the privacy policy for R6 must say so.
 - Android logs "Bubbles work best with icons of TYPE_URI or TYPE_URI_ADAPTIVE_BITMAP"; switch the
   persona icon to a `content://` URI (FileProvider) before Android requires it.
-- `PERSONA_ROLES` in `backend/functions/src/nudge.ts` duplicates `Persona.promptRole`; keep them in sync
-  (R2 can make the shared module the single source for the client side).
 - Pre-existing warnings: `BootReceiver` exported without a permission check, `allowBackup`
   deprecation, redundant `Json` instance in `OfflineLines.kt`.
