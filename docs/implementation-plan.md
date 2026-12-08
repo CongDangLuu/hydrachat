@@ -6,10 +6,8 @@ Companion to the product/design doc [`Nhắc uống nước.md`](Nh%E1%BA%AFc%20
 Kotlin Multiplatform (KMP) + Compose Multiplatform codebase. The Android MVP exists; the foundation work
 (phases 1–4) is done; the release work (phases R1–R7) is next.
 
-**Review request (2026-12-08).** This revision redesigns the AI cost model in R5: reminder lines become
-a **shared daily pack per persona** generated once a night by the backend, instead of one call per
-reminder or one pack per user. Reviewers, please check §2 (rows marked *Proposed*), R5, §6 and §8
-risks 4–5, and answer the open questions at the end of R5.
+**Reviewed on 2026-12-08** (AI cost model in R5 and the phase order); the decisions are recorded in §2,
+R5 and the phase order at the end of §4.
 
 ## 1. Current status (as of commit `0062682`, branch `feature/natural-offline-lines`)
 
@@ -40,7 +38,7 @@ stored settings carry over.
 
 | Topic | Decision |
 |---|---|
-| Release targets | Google Play **and** Apple App Store |
+| Release targets | Google Play **and** Apple App Store, **Android first** (see the phase order at the end of §4) |
 | Cross-platform approach | Kotlin Multiplatform + Compose Multiplatform; platform-specific code only where the OS differs (reminders, overlays, App Check) |
 | iOS build machine | No Mac available → iOS is built, tested and signed on **GitHub Actions macOS runners** |
 | Android toolchain | Upgrade to Gradle 9.x + AGP 9.5 (built-in Kotlin) + Kotlin 2.4 + targetSdk 36 (phase R1). The earlier "stay on Gradle 8.11.1" decision was only for the foundation phases |
@@ -50,9 +48,9 @@ stored settings carry over.
 | Backend location | `backend/` in this repository |
 | iOS AI lines: local prefetch vs. server push | **Open** — decide in R4 (see §3.3) |
 | Monetization | Free and Premium tiers, sold through **RevenueCat** (Google Play Billing / App Store purchases underneath). See R7 |
-| Free tier | Reminder lines from the shared daily pack (below); a low daily chat quota; the eight built-in personas |
-| Gemini billing tier | *Proposed (2026-12-08):* free tier only for the closed test; **paid tier before the public launch**. Free-tier prompts, including users' chat messages, may be used by Google to improve its products, and its rate limits are shared by every user of the project |
-| Reminder lines from AI | *Proposed (2026-12-08):* a **shared daily pack per persona**, generated nightly by the backend and read by every user of that persona (see R5). Replaces one call per reminder and the per-user pack |
+| Free tier | Reminder lines from the shared daily pack (below); **5 chat messages a day**; the eight built-in personas |
+| Gemini billing tier | **Decided (2026-12-08):** free tier only for the closed test; **paid tier before the public launch**. Free-tier prompts, including users' chat messages, may be used by Google to improve its products, and its rate limits are shared by every user of the project |
+| Reminder lines from AI | **Decided (2026-12-08):** a **shared daily pack per persona**, generated nightly by the backend and read by every user of that persona (see R5). Replaces one call per reminder and the per-user pack |
 | AI vendor in the UI | **Not named (2026-12-08).** User-facing text says "AI" ("✨ Tạo bởi AI"); the label that the line is AI-generated stays. The privacy policy still discloses that data goes to a third-party AI provider |
 | Ads (e.g. rewarded ads to unlock extra chat) | **Open.** The review doc currently tells users there are no ads; adding AdMob changes the Data safety form, the privacy policy and collects the advertising ID |
 | Premium tier | Stronger model; custom personas (personality, tone, pronouns); custom chat background; custom image on the bubble |
@@ -182,10 +180,12 @@ Still to check on an Android 16 device: `BubbleActivity` under enforced edge-to-
   reminder time; it falls back to the offline library when the pack is missing.
 - Each user picks lines at random from the pack, so users of the same persona rarely see the same line at
   the same moment.
-- Because the pack is not urgent, it can use the **Gemini Batch API** (50 % cheaper, results within 24 h):
-  submit in the evening for the next day and keep the synchronous call as a fallback.
+- Start with a plain synchronous call each night. The **Gemini Batch API** (50 % cheaper, results within
+  24 h) saves about USD 1 a month at 8 calls a day, so it waits until there are more packs (e.g. custom
+  personas) and is not worth an extra failure mode now.
 - **Gemini cost no longer grows with users for reminders**: 8 calls a day in total. Per-user AI calls
-  remain only for chat, which has its own daily quota (low for Free, higher for Premium) kept in Firestore.
+  remain only for chat, which has its own daily quota kept in Firestore: 5 messages a day for Free, higher
+  for Premium. When the quota runs out, the persona answers with a fixed offline line.
 - Premium custom personas (R7) have no shared pack: generate a per-user pack when the persona is saved
   and once a day after that, counted against the Premium quota.
 
@@ -203,8 +203,8 @@ tokens, list price on 2026-12-08; rough token counts):
 
 | Item | Assumption | Per month |
 |---|---|---|
-| Shared packs | 8 personas × 1 call/day, ~2k input + ~3k output tokens | ~USD 2 (~USD 1 with the Batch API) |
-| Chat | per message ~1.5k input + ~150 output tokens ≈ USD 0.0008 | ~USD 25 per 1,000 users sending 1 message a day |
+| Shared packs | 8 personas × 1 call/day, ~2k input + ~3k output tokens | ~USD 2 |
+| Chat | per message ~1.5k input + ~150 output tokens ≈ USD 0.0008 | ~USD 25 per 1,000 users sending 1 message a day; at most ~USD 125 per 1,000 Free users if all use their 5 |
 | Firestore | 1 pack read per user per day + quota reads/writes for chat | Within the free daily quota up to a few thousand users |
 
 Chat is the cost driver, so the Free chat quota is the main lever (R7).
@@ -213,12 +213,9 @@ Chat is the cost driver, so the Free chat quota is the main lever (R7).
 weekly "trend" lines through Firebase Remote Config (free, cached on the device). Remote Config reaches
 every device without an app update, so lines must pass the same copy review before they are published.
 
-**Open questions for review:**
-1. Is a shared pack per persona the right trade-off, given that lines can no longer mention a user's
-   exact progress, only its band?
-2. Firestore document vs. a static JSON file (Cloud Storage or Hosting) for distributing the packs.
-3. Batch API vs. a plain synchronous nightly call: is the saving worth the extra failure mode?
-4. Free chat quota: how many messages a day, and should Free get chat at all?
+**Review answers (2026-12-08):** shared pack per persona accepted, with the 30-line offline library kept
+as the fallback; packs in Firestore; synchronous nightly call first, Batch API later; Free chat quota
+5 messages a day.
 
 #### R6 — Store submission
 - **Google Play:** upload key + Play App Signing (keystore never in the repo), R8 enabled and tested,
@@ -254,10 +251,18 @@ every device without an app update, so lines must pass the same copy review befo
   - **Custom chat background and bubble image**: picked with the Android Photo Picker (no storage
     permission), kept in app-private storage, never uploaded.
 
-**Order:** R1 → R2 → R3 → R4 → R6. R5 can run at any time. R7 needs R5 (the backend decides the tier)
-and must ship before or with R6 if Premium is in the first release.
-Proposed on 2026-12-06 (pending the owner's decision): Android first — R5 and R6 for Google Play, then
-R2–R4 once iOS is decided.
+**Order (decided 2026-12-08): Android first, in four stages.**
+1. **Android MVP + proxy:** merge `feature/natural-offline-lines` into `main`, finish the copy review of
+   [`hardcoded-lines-for-review.md`](hardcoded-lines-for-review.md), then R5 (proxy deployed with App
+   Check and quotas, shared daily pack, bring-your-own-key removed). Test the proxy and chat end to end on
+   a real device.
+2. **Google Play closed test (R6, Android only):** R8, release build tests, compliance items, then the
+   14-day closed test with at least 12 testers. Start the 14 days only once the proxy works, so testers
+   give feedback on the real AI.
+3. **Premium on Android (R7):** Gemini paid tier before the public launch, RevenueCat, backend-verified
+   entitlement, the ads decision.
+4. **KMP and iOS (R2 → R3 → R4 → R6 for the App Store):** only once Android shows retention and the
+   prompts and flows are stable, so they are not reworked on two platforms.
 
 ## 5. Verification
 
