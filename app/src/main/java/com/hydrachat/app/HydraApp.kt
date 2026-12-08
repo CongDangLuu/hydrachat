@@ -21,8 +21,15 @@ class AppContainer(app: Application) {
     val settings = SettingsStore(app)
     val database = HydraDatabase.create(app)
     val proxy = ProxyClient(app)
-    val repository = HydraRepository(database, settings, OfflineLines(app), GeminiClient(PromptLibrary.fromAssets(app)), proxy)
-    val scheduler = ReminderScheduler(app, settings, repository::isAiAvailable)
+    val repository: HydraRepository = HydraRepository(
+        database,
+        settings,
+        OfflineLines(app),
+        GeminiClient(PromptLibrary.fromAssets(app)),
+        proxy,
+        onWaterLogged = { isTargetReached -> scheduler.scheduleNext(skipToday = isTargetReached) },
+    )
+    val scheduler: ReminderScheduler = ReminderScheduler(app, settings, repository::isAiAvailable)
     val screenVisibility = ScreenVisibility()
 
     init {

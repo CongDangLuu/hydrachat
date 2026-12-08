@@ -43,6 +43,8 @@ class HydraRepository(
     private val offline: OfflineLines,
     private val gemini: GeminiClient,
     private val proxy: ProxyClient,
+    /** Re-arms the next reminder; a drink answers the pending one, so it must not fire minutes later. */
+    private val onWaterLogged: (isTargetReached: Boolean) -> Unit,
 ) {
     suspend fun todayTotalMl(): Int = db.waterDao().sumSince(todayStart())
 
@@ -184,6 +186,7 @@ class HydraRepository(
         val earned = amountMl * HydrationMath.POINTS_PER_100_ML / ML_PER_POINT_UNIT +
             if (isGoalJustReached) HydrationMath.GOAL_BONUS_POINTS else 0
         settings.update { it.copy(points = it.points + earned) }
+        onWaterLogged(total >= target)
         return WaterProgress(amountMl, total, target, earned, isGoalJustReached)
     }
 
