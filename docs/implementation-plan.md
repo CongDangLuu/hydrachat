@@ -2,11 +2,11 @@
 
 Companion to the product/design doc [`Nhắc uống nước.md`](Nh%E1%BA%AFc%20u%E1%BB%91ng%20n%C6%B0%E1%BB%9Bc.md).
 
-**Goal: release HydraChat on Google Play and the Apple App Store** from one Kotlin Multiplatform (KMP)
-+ Compose Multiplatform codebase. The Android MVP exists; the foundation work (phases 1–4) is done;
-the release work (phases R1–R6) is next.
+**Goal: release HydraChat on Google Play and the Apple App Store**, with Free and Premium tiers, from one
+Kotlin Multiplatform (KMP) + Compose Multiplatform codebase. The Android MVP exists; the foundation work
+(phases 1–4) is done; the release work (phases R1–R7) is next.
 
-## 1. Current status (as of commit `4d05263`, branch `feature/natural-offline-lines`)
+## 1. Current status (as of commit `e735a54`, branch `feature/natural-offline-lines`)
 
 | Area | Status | Where |
 |---|---|---|
@@ -40,9 +40,13 @@ stored settings carry over.
 | iOS build machine | No Mac available → iOS is built, tested and signed on **GitHub Actions macOS runners** |
 | Android toolchain | Upgrade to Gradle 9.x + AGP 9.5 (built-in Kotlin) + Kotlin 2.4 + targetSdk 36 (phase R1). The earlier "stay on Gradle 8.11.1" decision was only for the foundation phases |
 | Backend for the Gemini key | Firebase Cloud Functions (2nd gen callable) + Firebase App Check (Play Integrity on Android, App Attest on iOS) |
-| Bring-your-own-key | Kept as an optional setting; the proxy is used when no personal key is set |
+| Bring-your-own-key | **Dropped (2026-12-08).** Remove the personal-key setting and the direct Gemini path in R5, once the proxy is deployed; until then it is the only way to test Gemini |
+| Launch market | **Vietnam first**: Vietnamese UI only, Play availability limited to Vietnam at launch |
 | Backend location | `backend/` in this repository |
 | iOS AI lines: local prefetch vs. server push | **Open** — decide in R4 (see §3.3) |
+| Monetization | Free and Premium tiers, sold through **RevenueCat** (Google Play Billing / App Store purchases underneath). See R7 |
+| Free tier | Gemini through the shared proxy key on Google's free tier, lightweight model, low daily quota, the eight built-in personas |
+| Premium tier | Stronger model; custom personas (personality, tone, pronouns); custom chat background; custom image on the bubble |
 
 ## 3. Target architecture
 
@@ -150,16 +154,58 @@ Still to check on an Android 16 device: `BubbleActivity` under enforced edge-to-
 - App Check registration: Android with the **App Signing** key SHA-256 from Play Console (not the
   upload key); iOS App Attest with the Apple Team ID.
 - Gemini paid tier decision (all users share one key's quota), budget alerts, function monitoring.
+- Remove bring-your-own-key: the API key setting, "Thử Gemini" with a personal key, and the direct calls in
+  `GeminiClient`/`GeminiChat`; every AI call goes through the proxy.
+- **One prompt per day for reminders** (replaces one call per reminder):
+  - A callable `generateDailyPack` returns, in one structured response, enough reminder lines for the
+    day's window (wake to bedtime ÷ interval, capped) plus 8 praise lines, each tagged with a time slot
+    (morning / noon / afternoon / evening) and a progress band (behind / on track / near the goal).
+  - Lines carry no ml figures, so they stay true whenever they are shown. The app picks an unused line
+    by slot and band at reminder time and falls back to the offline library when the pack is missing.
+  - Fetched once a day before the first reminder (WorkManager), regenerated when the persona changes;
+    stored in Room per date.
+  - Chat stays one call per message with its own daily quota, so chatting no longer eats the reminders'.
+  - Trade-off: lines react to progress by band, not to the exact amount. Gains: about 1–2 nudge calls per
+    user per day instead of up to ~28; works for iOS's fixed notification content (§3.3) and for Premium
+    custom personas, which have no offline library.
 
 #### R6 — Store submission
 - **Google Play:** upload key + Play App Signing (keystore never in the repo), R8 enabled and tested,
   foreground service `specialUse` declaration with demo video, Data safety form, privacy policy URL,
   in-app reporting for AI-generated content, closed test (personal accounts: 12 testers for 14 days),
   real-device testing on Xiaomi / Oppo / Samsung.
+- **Compliance items found with the [app-store-compliance](https://github.com/mjmirza/app-store-compliance)
+  rule set (2026-12-08):**
+  - R8: `isMinifyEnabled` is still `false`; Play requires an optimised release build from February 2027.
+  - `SYSTEM_ALERT_WINDOW` is treated as a tapjacking signal: justify the chat head in the listing and the
+    review notes, and never pair it with an AccessibilityService.
+  - AI content: a consent screen naming Gemini and the data sent before the first AI call, an in-app
+    report button on AI lines, and self-harm / crisis safeguards for the companion personas (prompt
+    guardrail plus a fixed reply with a Vietnamese hotline).
+  - Data safety form matching every SDK (Firebase Auth, App Check, Functions) and the chat data sent to Gemini.
+  - Before upload, run the guard by hand once (`agent-os/hooks/app-store-compliance-guard.sh <app dir>`);
+    do not install its global agent hook.
 - **App Store:** signing certificates and profiles managed on CI (fastlane match), App Store Connect
   listing, privacy nutrition labels + `PrivacyInfo.xcprivacy`, TestFlight, App Review.
 
-**Order:** R1 → R2 → R3 → R4 → R6. R5 can run at any time.
+#### R7 — Free and Premium (RevenueCat)
+- RevenueCat project; monthly and yearly products granting one entitlement, `premium_access`; paywall and
+  Restore Purchases; terms of use and privacy policy links in the app and the listing.
+- **The backend decides the tier**: it verifies the entitlement with RevenueCat (REST API or webhooks),
+  picks the model and the daily quota, and ignores any model or tier the app sends. Model names and quotas
+  live in backend config, not in the app.
+- Free: shared key on the Gemini free tier, lightweight model, low quota, offline lines when it runs out.
+- Premium: paid-tier key, stronger model, higher quota, plus:
+  - **Custom persona**: the user writes the personality, tone and pronouns. The shared guardrails in
+    `prompts.json` still wrap it; length-limit and filter the user's text, which is prompt input.
+    A custom persona has no offline library, so generate a batch of lines when it is saved and cache them.
+  - **Custom chat background and bubble image**: picked with the Android Photo Picker (no storage
+    permission), kept in app-private storage, never uploaded.
+
+**Order:** R1 → R2 → R3 → R4 → R6. R5 can run at any time. R7 needs R5 (the backend decides the tier)
+and must ship before or with R6 if Premium is in the first release.
+Proposed on 2026-12-06 (pending the owner's decision): Android first — R5 and R6 for Google Play, then
+R2–R4 once iOS is decided.
 
 ## 5. Verification
 
@@ -185,6 +231,8 @@ Still to check on an Android 16 device: `BubbleActivity` under enforced edge-to-
 | Google Play developer account | USD 25 once | R6 |
 | Apple Developer Program | USD 99 / year | R4 (signing); simulator-only work can start earlier |
 | GitHub Actions macOS minutes | Private repos bill macOS at 10× Linux minutes | R3 |
+| RevenueCat | Free up to a revenue threshold, then a share of revenue (check current pricing) | R7 |
+| Gemini paid tier for Premium | Pay per token | R7 |
 
 Firebase steps: register `com.hydrachat.app` (and the iOS bundle ID in R4), put `google-services.json`
 in the Android app module, enable App Check, enable **Anonymous** sign-in (Authentication) and create
@@ -202,11 +250,13 @@ the Firestore database (the proxy keeps a per-user daily quota of 30 nudges in `
 | Chat input + reminder window (`feature/chat-input`) | Done, not merged | API 35 emulator: typed messages in chat room and overlay bubble, offline reply, Back closes the panel, typed weight/age in onboarding, wake-to-bedtime window. Not verified: Gemini chat replies and drink logging from chat (no key on the test device), full soft keyboard over the bubble panel |
 | Natural offline lines + persona change (`feature/natural-offline-lines`) | Done, not merged | Offline lines rewritten to read like real chat; boss persona replaced; onboarding welcome bubble dropped |
 | Eight personas + shared prompt file (`feature/natural-offline-lines`) | Done, not merged | Unit tests only (prompt coverage, offline library coverage, backend system instruction). Not yet checked in the app UI or with a Gemini key |
+| Copy review of offline lines and onboarding (`feature/natural-offline-lines`) | Done, not merged | Unit tests only. Hardcoded lines listed in [`hardcoded-lines-for-review.md`](hardcoded-lines-for-review.md) for further review |
 | R2 KMP restructure | Not started | — |
 | R3 CI | Not started | — |
 | R4 iOS app | Not started | — |
 | R5 Backend production | Not started | — |
 | R6 Store submission | Not started | — |
+| R7 Free and Premium | Not started | — |
 
 ## 8. Risks and follow-ups
 
@@ -216,10 +266,16 @@ the Firestore database (the proxy keeps a per-user daily quota of 30 nudges in `
 2. R2 is a large refactor and can regress Android features; mitigated by tests written before moving code.
 3. Play may reject the `specialUse` foreground service; fallback is the system bubble path, which needs no FGS.
 4. Gemini quota and cost grow with users.
+5. **Gemini free tier for Free users:** its rate limits are per project, so all Free users share one
+   key's daily limit; Google may use free-tier prompts to improve its products (the privacy policy must
+   say so) and does not allow serving users in the EEA, UK and Switzerland from it (not an issue while the
+   app is Vietnam-only). Check the current Gemini API terms before R7.
+6. Custom personas turn user text into prompt input: prompt injection and objectionable output need the
+   guardrails, input limits and the in-app AI content report from R6.
 
 **Follow-ups**
-- Chat replies share the proxy's 30-call daily quota with reminders; raise it or give chat its own quota
-  before release.
+- Chat replies share the proxy's 30-call daily quota with reminders; fixed by the daily pack and a
+  separate chat quota (R5).
 - Prompts are shared through `app/src/main/assets/prompts.json` (the backend build copies it), but the
   response schemas are still duplicated in `GeminiClient.kt`/`GeminiChat.kt` and `nudge.ts`/`chat.ts`.
 - Prompt changes reach users through two paths: an app update (personal-key users) and a backend
