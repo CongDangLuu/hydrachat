@@ -6,19 +6,24 @@ Companion to the product/design doc [`Nhắc uống nước.md`](Nh%E1%BA%AFc%20
 Kotlin Multiplatform (KMP) + Compose Multiplatform codebase. The Android MVP exists; the foundation work
 (phases 1–4) is done; the release work (phases R1–R7) is next.
 
-## 1. Current status (as of commit `e735a54`, branch `feature/natural-offline-lines`)
+**Review request (2026-12-08).** This revision redesigns the AI cost model in R5: reminder lines become
+a **shared daily pack per persona** generated once a night by the backend, instead of one call per
+reminder or one pack per user. Reviewers, please check §2 (rows marked *Proposed*), R5, §6 and §8
+risks 4–5, and answer the open questions at the end of R5.
+
+## 1. Current status (as of commit `0062682`, branch `feature/natural-offline-lines`)
 
 | Area | Status | Where |
 |---|---|---|
 | Conversational onboarding: persona → typed weight → age → wake-up → bedtime → cup → permissions | Done (Android) | `ui/OnboardingScreen.kt` |
 | Eight personas: Bestie cà khịa, Đồng nghiệp bàn bên, Người lạ vibe chill, Người yêu hay dỗi, Anh người yêu gia trưởng, Bé người yêu dễ thương, Mèo Hoàng Thượng, Bé Mầm Cây | Done | `domain/Persona.kt` |
 | Daily target from weight and age (35 ml/kg under 55, 30 ml/kg from 55), clamped to 1,500–3,000 ml | Done | `domain/HydrationMath.kt`, `reports/` |
-| Reminders from wake-up until 2 h before bedtime; exact alarms with inexact fallback; re-armed after reboot | Done (Android) | `reminder/` |
+| Reminders from wake-up until 2 h before bedtime; exact alarms with inexact fallback; re-armed after reboot and when the exact-alarm permission is granted; a logged drink pushes the next reminder back by one interval | Done (Android) | `reminder/` |
 | Floating chat head + mini chat panel: quick replies (cup / sip / snooze 20 min) and a text box | Done (Android) | `bubble/` |
 | Without the overlay permission: conversation notification + Android system bubble | Done (Android) | `bubble/BubbleActivity.kt`, `reminder/ReminderNotifier.kt` |
 | While the app is open: no bubble; the reminder goes into the chat room | Done | `reminder/ReminderReceiver.kt` |
 | Anti-annoyance: Do Not Disturb, landscape, user-selected apps in foreground → defer 10 min | Done (Android) | `reminder/ContextDetector.kt` |
-| Gemini (`gemini-3.5-flash-lite`): reminder line + praise prefetched; in-character chat replies; drinks mentioned in chat are logged; AI lines labelled "✨ Tạo bởi Gemini". Shared guardrails, per-persona prompts (voice, pronouns, do/don't, examples) and task rules live in one file used by the app and the backend | Done (Android); chat path and new prompts not yet tested with a key | `ai/`, `assets/prompts.json` |
+| Gemini (`gemini-3.5-flash-lite`): reminder line + praise prefetched; in-character chat replies; drinks mentioned in chat are logged; AI lines labelled "✨ Tạo bởi AI" (the vendor is not named in the UI). Shared guardrails, per-persona prompts (voice, pronouns, do/don't, examples) and task rules live in one file used by the app and the backend | Done (Android); chat path and new prompts not yet tested with a key | `ai/`, `assets/prompts.json` |
 | Gemini proxy: callables `generateNudge` + `chatReply`, App Check, anonymous auth, 30 calls/day per user | Code done, not deployed | `backend/functions` |
 | Offline library: 8 personas × (30 lines, 6 quick replies, 8 praise lines), 2 packs × 20 | Done | `assets/offline_lines.json` |
 | Tabs: chat room & plant / daily quests & store / stats & settings | Done (Android) | `ui/*Screen.kt` |
@@ -45,7 +50,11 @@ stored settings carry over.
 | Backend location | `backend/` in this repository |
 | iOS AI lines: local prefetch vs. server push | **Open** — decide in R4 (see §3.3) |
 | Monetization | Free and Premium tiers, sold through **RevenueCat** (Google Play Billing / App Store purchases underneath). See R7 |
-| Free tier | Gemini through the shared proxy key on Google's free tier, lightweight model, low daily quota, the eight built-in personas |
+| Free tier | Reminder lines from the shared daily pack (below); a low daily chat quota; the eight built-in personas |
+| Gemini billing tier | *Proposed (2026-12-08):* free tier only for the closed test; **paid tier before the public launch**. Free-tier prompts, including users' chat messages, may be used by Google to improve its products, and its rate limits are shared by every user of the project |
+| Reminder lines from AI | *Proposed (2026-12-08):* a **shared daily pack per persona**, generated nightly by the backend and read by every user of that persona (see R5). Replaces one call per reminder and the per-user pack |
+| AI vendor in the UI | **Not named (2026-12-08).** User-facing text says "AI" ("✨ Tạo bởi AI"); the label that the line is AI-generated stays. The privacy policy still discloses that data goes to a third-party AI provider |
+| Ads (e.g. rewarded ads to unlock extra chat) | **Open.** The review doc currently tells users there are no ads; adding AdMob changes the Data safety form, the privacy policy and collects the advertising ID |
 | Premium tier | Stronger model; custom personas (personality, tone, pronouns); custom chat background; custom image on the bubble |
 
 ## 3. Target architecture
@@ -150,24 +159,66 @@ Still to check on an Android 16 device: `BubbleActivity` under enforced edge-to-
 - Simulator tests on the macOS CI job.
 
 #### R5 — Backend production (can run in parallel)
-- Firebase project on the Blaze plan; deploy `generateNudge`.
+- Firebase project on the Blaze plan; deploy the functions. Right after the first deploy, set an
+  Artifact Registry cleanup policy (`firebase functions:artifacts:setpolicy`) so old function images do
+  not accrue storage fees.
 - App Check registration: Android with the **App Signing** key SHA-256 from Play Console (not the
-  upload key); iOS App Attest with the Apple Team ID.
-- Gemini paid tier decision (all users share one key's quota), budget alerts, function monitoring.
+  upload key); iOS App Attest with the Apple Team ID. Enforce App Check on the functions and on Firestore.
+- Billing: budget alerts in Cloud Billing (alerts only notify; the per-user quotas below are what caps
+  spending), function monitoring. Gemini tier: see §2.
 - Remove bring-your-own-key: the API key setting, "Thử Gemini" with a personal key, and the direct calls in
-  `GeminiClient`/`GeminiChat`; every AI call goes through the proxy.
-- **One prompt per day for reminders** (replaces one call per reminder):
-  - A callable `generateDailyPack` returns, in one structured response, enough reminder lines for the
-    day's window (wake to bedtime ÷ interval, capped) plus 8 praise lines, each tagged with a time slot
-    (morning / noon / afternoon / evening) and a progress band (behind / on track / near the goal).
-  - Lines carry no ml figures, so they stay true whenever they are shown. The app picks an unused line
-    by slot and band at reminder time and falls back to the offline library when the pack is missing.
-  - Fetched once a day before the first reminder (WorkManager), regenerated when the persona changes;
-    stored in Room per date.
-  - Chat stays one call per message with its own daily quota, so chatting no longer eats the reminders'.
-  - Trade-off: lines react to progress by band, not to the exact amount. Gains: about 1–2 nudge calls per
-    user per day instead of up to ~28; works for iOS's fixed notification content (§3.3) and for Premium
-    custom personas, which have no offline library.
+  `GeminiClient`/`GeminiChat`; every AI call goes through the backend.
+
+**Shared daily pack per persona** (replaces one call per reminder):
+- A scheduled function runs once a night (Asia/Ho_Chi_Minh) and, for each of the 8 personas, asks Gemini
+  for one structured pack: about 40 reminder lines and 12 praise lines, each tagged with a time slot
+  (morning / noon / afternoon / evening) and a progress band (behind / on track / near the goal).
+- Lines carry no ml figures and no user data, so one pack serves every user of that persona and stays
+  true whenever a line is shown. The prompt still uses the shared guardrails in `prompts.json`; the
+  function rejects a pack that fails the schema or the banned-content checks and keeps the previous day's.
+- Packs are stored in Firestore (`dailyPacks/{date}_{personaId}`), readable by signed-in users with a
+  valid App Check token. The app fetches today's pack once a day before the first reminder (WorkManager)
+  and again when the persona changes, keeps it in Room, and picks an unused line by slot and band at
+  reminder time; it falls back to the offline library when the pack is missing.
+- Each user picks lines at random from the pack, so users of the same persona rarely see the same line at
+  the same moment.
+- Because the pack is not urgent, it can use the **Gemini Batch API** (50 % cheaper, results within 24 h):
+  submit in the evening for the next day and keep the synchronous call as a fallback.
+- **Gemini cost no longer grows with users for reminders**: 8 calls a day in total. Per-user AI calls
+  remain only for chat, which has its own daily quota (low for Free, higher for Premium) kept in Firestore.
+- Premium custom personas (R7) have no shared pack: generate a per-user pack when the persona is saved
+  and once a day after that, counted against the Premium quota.
+
+**Model settings:**
+- Turn thinking off or to the minimum for reminder packs and chat; on `gemini-3.5-flash-lite` thinking
+  tokens are billed as output. Check the model's default.
+- Set `maxOutputTokens` per call type: tight for a chat reply, large enough for a full pack (a too-small
+  limit truncates the JSON).
+- Evaluate `gemini-3.1-flash-lite` (GA, retirement no earlier than 2027-05) against
+  `gemini-3.5-flash-lite` for Vietnamese persona voice; switch only if the copy quality holds. Model names
+  live in backend config, not in the app.
+
+**Estimated Gemini cost** (paid tier, `gemini-3.5-flash-lite` at USD 0.30 / 2.50 per 1M input / output
+tokens, list price on 2026-12-08; rough token counts):
+
+| Item | Assumption | Per month |
+|---|---|---|
+| Shared packs | 8 personas × 1 call/day, ~2k input + ~3k output tokens | ~USD 2 (~USD 1 with the Batch API) |
+| Chat | per message ~1.5k input + ~150 output tokens ≈ USD 0.0008 | ~USD 25 per 1,000 users sending 1 message a day |
+| Firestore | 1 pack read per user per day + quota reads/writes for chat | Within the free daily quota up to a few thousand users |
+
+Chat is the cost driver, so the Free chat quota is the main lever (R7).
+
+**Later, optional:** a larger offline library (pre-generated, then reviewed like the current lines) and
+weekly "trend" lines through Firebase Remote Config (free, cached on the device). Remote Config reaches
+every device without an app update, so lines must pass the same copy review before they are published.
+
+**Open questions for review:**
+1. Is a shared pack per persona the right trade-off, given that lines can no longer mention a user's
+   exact progress, only its band?
+2. Firestore document vs. a static JSON file (Cloud Storage or Hosting) for distributing the packs.
+3. Batch API vs. a plain synchronous nightly call: is the saving worth the extra failure mode?
+4. Free chat quota: how many messages a day, and should Free get chat at all?
 
 #### R6 — Store submission
 - **Google Play:** upload key + Play App Signing (keystore never in the repo), R8 enabled and tested,
@@ -179,7 +230,8 @@ Still to check on an Android 16 device: `BubbleActivity` under enforced edge-to-
   - R8: `isMinifyEnabled` is still `false`; Play requires an optimised release build from February 2027.
   - `SYSTEM_ALERT_WINDOW` is treated as a tapjacking signal: justify the chat head in the listing and the
     review notes, and never pair it with an AccessibilityService.
-  - AI content: a consent screen naming Gemini and the data sent before the first AI call, an in-app
+  - AI content: a consent screen describing the third-party AI provider and the data sent before the
+    first AI call (whether Vietnamese law, Decree 13/2023, requires naming the provider is unconfirmed), an in-app
     report button on AI lines, and self-harm / crisis safeguards for the companion personas (prompt
     guardrail plus a fixed reply with a Vietnamese hotline).
   - Data safety form matching every SDK (Firebase Auth, App Check, Functions) and the chat data sent to Gemini.
@@ -194,8 +246,8 @@ Still to check on an Android 16 device: `BubbleActivity` under enforced edge-to-
 - **The backend decides the tier**: it verifies the entitlement with RevenueCat (REST API or webhooks),
   picks the model and the daily quota, and ignores any model or tier the app sends. Model names and quotas
   live in backend config, not in the app.
-- Free: shared key on the Gemini free tier, lightweight model, low quota, offline lines when it runs out.
-- Premium: paid-tier key, stronger model, higher quota, plus:
+- Free: reminder lines from the shared daily pack, a low chat quota, offline lines when either is missing.
+- Premium: stronger model for chat, higher chat quota, plus:
   - **Custom persona**: the user writes the personality, tone and pronouns. The shared guardrails in
     `prompts.json` still wrap it; length-limit and filter the user's text, which is prompt input.
     A custom persona has no offline library, so generate a batch of lines when it is saved and cache them.
@@ -227,16 +279,16 @@ R2–R4 once iOS is decided.
 
 | Item | Cost | Needed before |
 |---|---|---|
-| Firebase project on the Blaze plan | Pay as you go | R5 |
+| Firebase project on the Blaze plan | Pay as you go; card required. Monthly no-cost tier: 2M function invocations, 50k Firestore reads / 20k writes per day. New billing accounts may get USD 300 credit for 90 days (whether it covers Gemini API usage is unconfirmed) | R5 |
 | Google Play developer account | USD 25 once | R6 |
 | Apple Developer Program | USD 99 / year | R4 (signing); simulator-only work can start earlier |
 | GitHub Actions macOS minutes | Private repos bill macOS at 10× Linux minutes | R3 |
-| RevenueCat | Free up to a revenue threshold, then a share of revenue (check current pricing) | R7 |
-| Gemini paid tier for Premium | Pay per token | R7 |
+| RevenueCat | Free up to USD 2,500 monthly tracked revenue, then 1 % | R7 |
+| Gemini API paid tier | Pay per token; see the R5 estimate | Before the public launch (closed test may use the free tier) |
 
 Firebase steps: register `com.hydrachat.app` (and the iOS bundle ID in R4), put `google-services.json`
 in the Android app module, enable App Check, enable **Anonymous** sign-in (Authentication) and create
-the Firestore database (the proxy keeps a per-user daily quota of 30 nudges in `nudgeQuota/{uid}`),
+the Firestore database in `asia-southeast1` (the location cannot be changed later; the proxy keeps a per-user daily quota of 30 nudges in `nudgeQuota/{uid}`),
 `firebase functions:secrets:set GEMINI_API_KEY`, `firebase use --add`,
 `firebase deploy --only functions,firestore:rules`.
 
@@ -245,12 +297,13 @@ the Firestore database (the proxy keeps a per-user daily quota of 30 nudges in `
 | Phase | Status | Verified on device |
 |---|---|---|
 | 1–4 Foundation | Done | Phase 3 on API 35 emulator; phases 2 and 4 not yet (see §5) |
-| R1 Android toolchain | Done | API 35 emulator: app starts, existing Room data opens, system bubble posts; no API 36 image tested yet |
+| R1 Android toolchain | Done | API 35 emulator: app starts, existing Room data opens, system bubble posts. API 36 emulator (2026-12-08): overlay bubble shows from a reminder |
 | v1.0 product changes (tag `v1.0`) | Done | API 35 emulator: age-based target (35/30 ml/kg, clamped 1,500–3,000 ml), Gemini label, Gemini praise after a drink, no bubble while the app is open, mini-quests removed |
 | Chat input + reminder window (`feature/chat-input`) | Done, not merged | API 35 emulator: typed messages in chat room and overlay bubble, offline reply, Back closes the panel, typed weight/age in onboarding, wake-to-bedtime window. Not verified: Gemini chat replies and drink logging from chat (no key on the test device), full soft keyboard over the bubble panel |
 | Natural offline lines + persona change (`feature/natural-offline-lines`) | Done, not merged | Offline lines rewritten to read like real chat; boss persona replaced; onboarding welcome bubble dropped |
 | Eight personas + shared prompt file (`feature/natural-offline-lines`) | Done, not merged | Unit tests only (prompt coverage, offline library coverage, backend system instruction). Not yet checked in the app UI or with a Gemini key |
 | Copy review of offline lines and onboarding (`feature/natural-offline-lines`) | Done, not merged | Unit tests only. Hardcoded lines listed in [`hardcoded-lines-for-review.md`](hardcoded-lines-for-review.md) for further review |
+| Reminder and chat fixes (`feature/natural-offline-lines`, 2026-12-08) | Done, not merged | API 36 emulator: a logged drink reschedules the next reminder (app button, notification action; reaching the target moves it to tomorrow); granting exact alarms re-arms the pending alarm as exact and allows the bubble's foreground service |
 | R2 KMP restructure | Not started | — |
 | R3 CI | Not started | — |
 | R4 iOS app | Not started | — |
@@ -265,17 +318,17 @@ the Firestore database (the proxy keeps a per-user daily quota of 30 nudges in `
    or rent a Mac at least for R4.
 2. R2 is a large refactor and can regress Android features; mitigated by tests written before moving code.
 3. Play may reject the `specialUse` foreground service; fallback is the system bubble path, which needs no FGS.
-4. Gemini quota and cost grow with users.
-5. **Gemini free tier for Free users:** its rate limits are per project, so all Free users share one
-   key's daily limit; Google may use free-tier prompts to improve its products (the privacy policy must
-   say so) and does not allow serving users in the EEA, UK and Switzerland from it (not an issue while the
-   app is Vietnam-only). Check the current Gemini API terms before R7.
+4. Gemini quota and cost grow with users. Mitigated by the shared daily pack (reminder cost is flat); chat cost still grows and is capped by the per-user chat quota.
+5. **Gemini free tier:** its rate limits are per project, so all users share one key's daily limit;
+   Google may use free-tier prompts (including chat messages) to improve its products, and it does not
+   allow serving users in the EEA, UK and Switzerland from it. Hence the proposal in §2: free tier for the
+   closed test only. Check the current Gemini API terms before the launch.
 6. Custom personas turn user text into prompt input: prompt injection and objectionable output need the
    guardrails, input limits and the in-app AI content report from R6.
 
 **Follow-ups**
-- Chat replies share the proxy's 30-call daily quota with reminders; fixed by the daily pack and a
-  separate chat quota (R5).
+- Chat replies share the proxy's 30-call daily quota with reminders; fixed by the shared daily pack and
+  a separate chat quota (R5).
 - Prompts are shared through `app/src/main/assets/prompts.json` (the backend build copies it), but the
   response schemas are still duplicated in `GeminiClient.kt`/`GeminiChat.kt` and `nudge.ts`/`chat.ts`.
 - Prompt changes reach users through two paths: an app update (personal-key users) and a backend
