@@ -58,6 +58,7 @@ private const val MIN_TARGET_ML = 1000
 private const val MAX_TARGET_ML = 4000
 private const val TIME_STEP_MINUTES = 30
 private const val MINUTES_PER_DAY = 24 * 60
+private const val MINUTES_PER_HOUR = 60
 private val cupSizes = listOf(200, 250, 300, 350, 500)
 private val intervalChoices = listOf(0, 30, 45, 60, 90)
 
@@ -119,10 +120,15 @@ fun SettingsSection(viewModel: MainViewModel, settings: UserSettings) {
                 viewModel.updateScheduleIfWindowFits { it.copy(bedMinute = bed) }
             }
             val window = settings.schedule
+            val reason = if (HydrationMath.isWindowEndCappedAtMidnight(settings.wakeMinute, settings.bedMinute)) {
+                "mình không nhắc qua nửa đêm để bạn nghỉ ngơi."
+            } else {
+                "ngừng ${HydrationMath.BEDTIME_QUIET_MINUTES / MINUTES_PER_HOUR} tiếng trước giờ ngủ " +
+                    "để đêm khỏi thức dậy đi vệ sinh."
+            }
             Text(
                 "Nhắc từ ${HydrationMath.formatMinuteOfDay(window.startMinute)} đến " +
-                    "${HydrationMath.formatMinuteOfDay(window.endMinute)}, ngừng 2 tiếng trước giờ ngủ " +
-                    "để đêm khỏi thức dậy đi vệ sinh.",
+                    "${HydrationMath.formatMinuteOfDay(window.endMinute)}, $reason",
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

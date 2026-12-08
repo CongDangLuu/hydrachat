@@ -63,6 +63,13 @@ class HydrationMathTest {
     }
 
     @Test
+    fun windowEndCappedOnlyForBedtimeWellAfterMidnight() {
+        assertFalse(HydrationMath.isWindowEndCappedAtMidnight(7 * 60, 23 * 60))
+        assertFalse(HydrationMath.isWindowEndCappedAtMidnight(7 * 60, 60 + 30))
+        assertTrue(HydrationMath.isWindowEndCappedAtMidnight(7 * 60, 3 * 60))
+    }
+
+    @Test
     fun windowCheck() {
         assertTrue(HydrationMath.isWithinWindow(at(16, 9, 0), schedule, zone))
         assertFalse(HydrationMath.isWithinWindow(at(16, 7, 0), schedule, zone))

@@ -133,7 +133,8 @@ class HydraRepository(
 
     /** Saves a typed message, asks Gemini for the persona's answer and logs a drink the message reports. */
     suspend fun sendUserMessage(text: String): ChatOutcome {
-        val history = db.chatDao().latest(CHAT_HISTORY_TURNS).reversed()
+        // Only today's messages: yesterday's "just drank 500 ml" must not read as the current conversation.
+        val history = db.chatDao().latestSince(todayStart(), CHAT_HISTORY_TURNS).reversed()
             .map { ChatTurn(it.isFromUser, it.text.take(HydrationMath.MAX_CHAT_MESSAGE_LENGTH)) }
         db.chatDao().insert(ChatMessage(timestamp = System.currentTimeMillis(), isFromUser = true, text = text))
         val reply = requestChatReply(text, history)

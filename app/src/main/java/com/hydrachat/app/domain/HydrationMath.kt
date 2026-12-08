@@ -53,10 +53,17 @@ object HydrationMath {
 
     /** Wake-up to 2 hours before bed; a bedtime after midnight still ends reminders the same evening. */
     fun reminderWindow(wakeMinute: Int, bedMinute: Int, skipWeekends: Boolean): ReminderWindow {
-        val bedAfterWake = if (bedMinute <= wakeMinute) bedMinute + MINUTES_PER_DAY else bedMinute
-        val end = (bedAfterWake - BEDTIME_QUIET_MINUTES).coerceAtMost(MINUTES_PER_DAY - 1)
+        val end = (bedAfterWake(wakeMinute, bedMinute) - BEDTIME_QUIET_MINUTES).coerceAtMost(MINUTES_PER_DAY - 1)
         return ReminderWindow(wakeMinute, end, skipWeekends)
     }
+
+    /** True when bed is so late that reminders stop at midnight, earlier than the usual quiet time. */
+    fun isWindowEndCappedAtMidnight(wakeMinute: Int, bedMinute: Int): Boolean {
+        return bedAfterWake(wakeMinute, bedMinute) - BEDTIME_QUIET_MINUTES > MINUTES_PER_DAY - 1
+    }
+
+    private fun bedAfterWake(wakeMinute: Int, bedMinute: Int): Int =
+        if (bedMinute <= wakeMinute) bedMinute + MINUTES_PER_DAY else bedMinute
 
     fun autoIntervalMinutes(targetMl: Int, cupMl: Int, schedule: ReminderWindow): Int {
         val cups = ((targetMl + cupMl - 1) / cupMl).coerceAtLeast(1)

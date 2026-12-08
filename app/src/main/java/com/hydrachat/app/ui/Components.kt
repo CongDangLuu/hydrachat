@@ -99,7 +99,7 @@ fun ChatInputRow(isSending: Boolean, onSend: (String) -> Unit, modifier: Modifie
     val canSend = draft.isNotBlank() && !isSending
     val send = {
         if (canSend) {
-            onSend(draft)
+            onSend(draft.trim())
             draft = ""
         }
     }

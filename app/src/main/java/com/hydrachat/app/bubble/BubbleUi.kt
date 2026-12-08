@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -146,8 +147,8 @@ fun ChatPanel(
     onClose: () -> Unit,
 ) {
     val scrollState = rememberScrollState()
-    // Keep the newest message and the text box in view as the conversation grows.
-    LaunchedEffect(state.messages.size, state.isSending) { scrollState.animateScrollTo(scrollState.maxValue) }
+    // Follow maxValue after layout; jump, since the text field's own scroll would cancel an animation midway.
+    LaunchedEffect(scrollState) { snapshotFlow { scrollState.maxValue }.collect { scrollState.scrollTo(it) } }
     Surface(
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         color = MaterialTheme.colorScheme.surface,
