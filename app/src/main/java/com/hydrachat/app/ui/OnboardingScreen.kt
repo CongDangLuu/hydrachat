@@ -267,7 +267,7 @@ private fun PermissionStep(viewModel: MainViewModel, onFinish: () -> Unit) {
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            PermissionRow("⏰ Nhắc đúng giờ", canExact) {
+            PermissionRow("⏰ Nhắc đúng giờ (để bong bóng hiện)", canExact) {
                 context.openSettings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
             }
         }

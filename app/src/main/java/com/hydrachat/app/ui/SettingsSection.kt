@@ -299,7 +299,7 @@ private fun PermissionsCard(viewModel: MainViewModel) {
     SettingsCard("Quyền") {
         PermissionRow("🫧 Nổi bong bóng", canOverlay) { context.openSettings(Settings.ACTION_MANAGE_OVERLAY_PERMISSION) }
         PermissionRow("🔔 Thông báo", canNotify) { context.openSettings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
-        PermissionRow("⏰ Nhắc đúng giờ", canExact) { context.openSettings(EXACT_ALARM_SETTINGS_ACTION) }
+        PermissionRow("⏰ Nhắc đúng giờ (để bong bóng hiện)", canExact) { context.openSettings(EXACT_ALARM_SETTINGS_ACTION) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             PermissionRow("💬 Bong bóng hệ thống", canBubble) { context.openBubbleSettings() }
         }

@@ -149,7 +149,7 @@ khoảng trên 1 lít mỗi giờ.
 |---|---|---|
 | 🫧 Hiện trên ứng dụng khác | Hiện bong bóng chat nổi | Nhắc bằng bong bóng chat của Android hoặc bằng thông báo |
 | 🔔 Thông báo | Nhắc bằng thông báo khi không dùng được bong bóng nổi | Nếu không cho cả quyền này lẫn quyền trên, app không nhắc được |
-| ⏰ Báo thức chính xác | Nhắc đúng giờ | Lời nhắc có thể đến trễ |
+| ⏰ Báo thức chính xác | Nhắc đúng giờ và hiện bong bóng | Lời nhắc có thể trễ tới 1 tiếng và chỉ hiện thông báo, không hiện bong bóng |
 | 👀 Xem ứng dụng đang mở (không bắt buộc) | Tự ẩn bong bóng khi bạn mở app đã chọn | Chỉ mất tính năng tự ẩn theo app |
 
 ## 8. Những điều HydraChat không làm
