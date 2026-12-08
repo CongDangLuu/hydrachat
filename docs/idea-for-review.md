@@ -51,7 +51,7 @@ Chạm vào bong bóng thì mở ra một khung chat nhỏ:
 😎 Gen Z bắt trend                          [Ẩn]
 
    ê uống nước chưa
-   ✨ Tạo bởi Gemini
+   ✨ Tạo bởi AI
 
    [ Uống liền nè ]   [ 💧 1 ngụm (100ml) ]
    [ 🤫 Họp, 20p nữa ]
@@ -93,9 +93,9 @@ thông báo có đủ các nút trên.
 | 🌱 Bé Mầm Cây | con – chủ nhân | Lớn lên cùng từng ly nước | "lá con hơi rũ xuống rồi á" | "con cảm ơn chủ nhân 🌱" |
 
 Mỗi nhân vật có sẵn 30 câu nhắc và 8 câu khen, dùng được cả khi không có mạng. Khi có mạng, AI
-(Gemini của Google) viết câu mới đúng giọng nhân vật, dựa vào giờ trong ngày và lượng nước bạn đã uống.
+viết câu mới đúng giọng nhân vật, dựa vào giờ trong ngày và lượng nước bạn đã uống.
 AI được dặn kỹ: không chê ngoại hình, không dọa nạt, không ghen tuông hay kiểm soát thật, không hứa
-công dụng sức khỏe, không thúc uống quá mục tiêu. Câu do AI viết luôn có nhãn **"✨ Tạo bởi Gemini"**.
+công dụng sức khỏe, không thúc uống quá mục tiêu. Câu do AI viết luôn có nhãn **"✨ Tạo bởi AI"**.
 Bạn đổi nhân vật lúc nào cũng được.
 
 ## 5. Bên trong app: 3 tab
@@ -138,7 +138,7 @@ khoảng trên 1 lít mỗi giờ.
 - Lịch sử uống nước và tin nhắn được **lưu trên điện thoại của bạn**.
 - Khi dùng AI để viết lời nhắc, app gửi lên máy chủ của HydraChat: nhân vật bạn chọn, giờ hiện tại, số
   ml đã uống và mục tiêu. Khi bạn nhắn tin, app gửi thêm tin bạn vừa gõ và 8 tin gần nhất để AI trả
-  lời cho đúng mạch. Máy chủ chuyển các thông tin này cho Gemini của Google.
+  lời cho đúng mạch. Máy chủ chuyển các thông tin này cho một dịch vụ AI bên ngoài để tạo câu trả lời.
 - Mỗi người được dùng AI tối đa 30 lần mỗi ngày (tính chung lời nhắc và tin nhắn). Hết lượt thì app
   dùng câu soạn sẵn.
 - AI được dặn không đưa lời khuyên y tế. Nếu bạn hỏi về bệnh hay thuốc, nó sẽ khuyên bạn hỏi bác sĩ.
@@ -209,7 +209,7 @@ Trả lời ngắn cũng được, câu nào không muốn trả lời thì bỏ
 
 8. Bạn sẽ chọn nhân vật nào? Có nhân vật nào bạn thấy khó chịu không? Bạn muốn có thêm nhân vật kiểu gì?
 9. Việc AI viết câu mới mỗi lần có quan trọng với bạn không, hay câu soạn sẵn là đủ?
-10. Nhãn "✨ Tạo bởi Gemini" có làm bạn bớt thích lời nhắc không?
+10. Nhãn "✨ Tạo bởi AI" có làm bạn bớt thích lời nhắc không?
 11. Bạn có muốn nhắn tin qua lại với nhân vật không, hay chỉ cần bấm nút?
 
 **Giọt sương, cây và cửa hàng**

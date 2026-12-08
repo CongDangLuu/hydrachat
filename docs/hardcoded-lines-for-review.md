@@ -582,12 +582,12 @@ Những câu này nhân vật nào cũng dùng chung, nên luôn xưng **mình �
 | CHUNG-12 | Ngay dưới lời khen trên bong bóng | +10 giọt sương 💧 |
 | CHUNG-13 | Vừa đạt mục tiêu trong ngày (thay cho lời khen) | 🎉 Đạt mục tiêu 2100 ml hôm nay rồi! Thưởng nóng 50 giọt sương. |
 | CHUNG-14 | Người dùng kể đã uống trong lúc chat | 🥤 Đã ghi 250 ml · +10 giọt sương 💧 |
-| CHUNG-15 | Người dùng nhắn tin nhưng AI đang lỗi mạng | Mình đang không kết nối được Gemini nên chưa trả lời được 😅 Nhớ uống nước nha 💧 |
-| CHUNG-16 | Người dùng nhắn tin khi chưa bật AI | Bật Gemini trong phần Cài đặt để mình trò chuyện với bạn được nha 💬 |
+| CHUNG-15 | Người dùng nhắn tin nhưng AI đang lỗi mạng | Mình đang mất kết nối nên chưa trả lời được 😅 Nhớ uống nước nha 💧 |
+| CHUNG-16 | Người dùng nhắn tin khi chưa bật AI | Giờ mình chưa trò chuyện được, nhưng vẫn nhắc bạn uống nước đều nha 💬 |
 | CHUNG-17 | Câu dự phòng khi không tìm được câu của nhân vật | Đến giờ uống nước rồi nè! 💧 |
 | CHUNG-18 | Nút dự phòng | Uống liền 🥤 |
 | CHUNG-19 | Lời khen dự phòng | Tuyệt vời! 👏 |
-| CHUNG-20 | Nhãn dưới câu do AI viết | ✨ Tạo bởi Gemini |
+| CHUNG-20 | Nhãn dưới câu do AI viết | ✨ Tạo bởi AI |
 | CHUNG-21 | Thông báo hệ thống khi bong bóng đang hiện | HydraChat đang nhắc bạn uống nước |
 
 Cảm ơn bạn đã đọc! 💧

@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** Shown next to a reminder line so the user can tell Gemini lines from the offline library. */
-const val AI_SOURCE_LABEL = "✨ Tạo bởi Gemini"
+const val AI_SOURCE_LABEL = "✨ Tạo bởi AI"
 
 @Serializable
 data class NudgeContent(

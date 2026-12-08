@@ -263,7 +263,7 @@ class HydraRepository(
         const val PENDING_PRAISE_TTL_MS = 2 * 60 * 60 * 1000L
         // Must not exceed MAX_HISTORY_TURNS in backend/functions/src/chat.ts.
         const val CHAT_HISTORY_TURNS = 8
-        const val CHAT_OFFLINE_REPLY = "Mình đang không kết nối được Gemini nên chưa trả lời được 😅 Nhớ uống nước nha 💧"
-        const val CHAT_NO_AI_REPLY = "Bật Gemini trong phần Cài đặt để mình trò chuyện với bạn được nha 💬"
+        const val CHAT_OFFLINE_REPLY = "Mình đang mất kết nối nên chưa trả lời được 😅 Nhớ uống nước nha 💧"
+        const val CHAT_NO_AI_REPLY = "Giờ mình chưa trò chuyện được, nhưng vẫn nhắc bạn uống nước đều nha 💬"
     }
 }
