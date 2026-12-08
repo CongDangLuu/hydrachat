@@ -61,6 +61,8 @@ class BubbleService : Service() {
     private var previewJob: Job? = null
     private var timeoutJob: Job? = null
     private var isAnswering = false
+    /** Bumped per reminder so a chat reply still in flight cannot touch the next reminder's panel. */
+    private var reminderGeneration = 0
 
     private val container get() = (application as HydraApp).container
     private val density get() = resources.displayMetrics.density
@@ -128,6 +130,7 @@ class BubbleService : Service() {
     private fun showReminder(nudge: NudgeContent) {
         val settings = container.settings.current
         isAnswering = false
+        reminderGeneration++
         state.nudge = nudge
         state.persona = settings.persona
         state.skin = StoreCatalog.skin(settings.skinId)
@@ -280,7 +283,8 @@ class BubbleService : Service() {
     // --- answers -------------------------------------------------------------------------------
 
     private fun onDrink(amountMl: Int) {
-        if (isAnswering) return
+        // A pending chat message may already report this drink.
+        if (isAnswering || state.isSending) return
         isAnswering = true
         scope.launch {
             val result = container.repository.logDrink(amountMl)
@@ -290,7 +294,7 @@ class BubbleService : Service() {
     }
 
     private fun onSnooze() {
-        if (isAnswering) return
+        if (isAnswering || state.isSending) return
         isAnswering = true
         container.scheduler.scheduleInMinutes(HydrationMath.SNOOZE_MINUTES)
         scope.launch {
@@ -304,9 +308,11 @@ class BubbleService : Service() {
         state.isSending = true
         state.messages += PanelMessage(text, isFromUser = true)
         restartTimeout()
+        val generation = reminderGeneration
         scope.launch {
             // Dismissing the bubble mid-reply must not lose the message or a drink it reports.
             val outcome = withContext(NonCancellable) { container.repository.sendUserMessage(text) }
+            if (generation != reminderGeneration) return@launch
             state.isSending = false
             state.messages += PanelMessage(outcome.replyText, isFromUser = false, isFromAi = outcome.isFromAi)
             restartTimeout()

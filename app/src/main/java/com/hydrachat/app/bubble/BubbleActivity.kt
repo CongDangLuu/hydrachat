@@ -57,7 +57,8 @@ class BubbleActivity : ComponentActivity() {
     }
 
     private fun onDrink(amountMl: Int) {
-        if (isAnswering) return
+        // A pending chat message may already report this drink.
+        if (isAnswering || state.isSending) return
         isAnswering = true
         lifecycleScope.launch {
             // The user may collapse the bubble right away; the drink must still be saved.
@@ -68,7 +69,7 @@ class BubbleActivity : ComponentActivity() {
     }
 
     private fun onSnooze() {
-        if (isAnswering) return
+        if (isAnswering || state.isSending) return
         isAnswering = true
         container.scheduler.scheduleInMinutes(HydrationMath.SNOOZE_MINUTES)
         lifecycleScope.launch {

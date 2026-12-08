@@ -12,6 +12,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 @Serializable
 data class UserSettings(
@@ -40,6 +44,8 @@ data class UserSettings(
     /** Gemini praise of the last reminder, used once when the user logs the drink it asked for. */
     val pendingPraise: String = "",
     val pendingPraiseAt: Long = 0,
+    /** Defaults to the legacy layout so settings saved before versioning are recognised; see [SettingsMigration]. */
+    val settingsVersion: Int = SettingsMigration.LEGACY_VERSION,
 ) {
     val persona: Persona get() = Persona.fromId(personaId)
     val schedule: ReminderWindow get() = HydrationMath.reminderWindow(wakeMinute, bedMinute, skipWeekends)
@@ -64,6 +70,10 @@ class SettingsStore(context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
     private val state = MutableStateFlow(load())
 
+    /** True when this launch moved settings saved by v1.0 (work hours) to the wake/bed window. */
+    var hasMigratedFromWorkHours = false
+        private set
+
     val flow: StateFlow<UserSettings> get() = state
     val current: UserSettings get() = state.value
 
@@ -76,17 +86,38 @@ class SettingsStore(context: Context) {
     }
 
     private fun load(): UserSettings {
-        val raw = prefs.getString(KEY_SETTINGS, null) ?: return UserSettings()
-        return try {
+        val raw = prefs.getString(KEY_SETTINGS, null) ?: return UserSettings(settingsVersion = SettingsMigration.CURRENT_VERSION)
+        val stored = try {
             json.decodeFromString<UserSettings>(raw)
         } catch (e: SerializationException) {
             Log.w(TAG, "Stored settings are unreadable, falling back to defaults: ${e.javaClass.simpleName}")
-            UserSettings()
+            return UserSettings(settingsVersion = SettingsMigration.CURRENT_VERSION)
         }
+        if (stored.settingsVersion >= SettingsMigration.CURRENT_VERSION) return stored
+        val migrated = SettingsMigration.fromWorkHours(json.parseToJsonElement(raw).jsonObject, stored)
+        prefs.edit().putString(KEY_SETTINGS, json.encodeToString(migrated)).apply()
+        hasMigratedFromWorkHours = stored.isOnboarded
+        return migrated
     }
 
     private companion object {
         const val TAG = "SettingsStore"
         const val KEY_SETTINGS = "settings"
+    }
+}
+
+/** Upgrades settings saved before the wake/bed window replaced work hours (v1.0). */
+object SettingsMigration {
+    const val LEGACY_VERSION = 0
+    const val CURRENT_VERSION = 1
+
+    // v1.0 defaulted to skipping weekends and did not store a value equal to that default.
+    private const val LEGACY_SKIP_WEEKENDS_KEY = "skipWeekends"
+    private const val LEGACY_SKIP_WEEKENDS_DEFAULT = true
+
+    /** Keeps the user's weekend choice; the hours move to the new wake/bed defaults. */
+    fun fromWorkHours(raw: JsonObject, stored: UserSettings): UserSettings {
+        val skipWeekends = raw[LEGACY_SKIP_WEEKENDS_KEY]?.jsonPrimitive?.booleanOrNull ?: LEGACY_SKIP_WEEKENDS_DEFAULT
+        return stored.copy(skipWeekends = skipWeekends, settingsVersion = CURRENT_VERSION)
     }
 }

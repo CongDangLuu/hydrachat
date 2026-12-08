@@ -200,14 +200,15 @@ private fun PanelHeader(state: BubbleUiState, onClose: () -> Unit) {
 @Composable
 private fun QuickReplies(state: BubbleUiState, onDrink: (Int) -> Unit, onSnooze: () -> Unit) {
     val cupLabel = state.nudge.quickReplyText.ifBlank { "🥤 Đã uống" }
-    Button(onClick = { onDrink(state.cupMl) }, modifier = Modifier.fillMaxWidth()) {
+    val isEnabled = !state.isSending
+    Button(onClick = { onDrink(state.cupMl) }, enabled = isEnabled, modifier = Modifier.fillMaxWidth()) {
         Text("$cupLabel · ${state.cupMl}ml", maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(onClick = { onDrink(HydrationMath.SIP_ML) }, modifier = Modifier.weight(1f)) {
+        FilledTonalButton(onClick = { onDrink(HydrationMath.SIP_ML) }, enabled = isEnabled, modifier = Modifier.weight(1f)) {
             Text("💧 1 ngụm (${HydrationMath.SIP_ML}ml)", maxLines = 1, fontSize = 13.sp)
         }
-        OutlinedButton(onClick = onSnooze, modifier = Modifier.weight(1f)) {
+        OutlinedButton(onClick = onSnooze, enabled = isEnabled, modifier = Modifier.weight(1f)) {
             Text("🤫 Họp, ${HydrationMath.SNOOZE_MINUTES}p nữa", maxLines = 1, fontSize = 13.sp)
         }
     }

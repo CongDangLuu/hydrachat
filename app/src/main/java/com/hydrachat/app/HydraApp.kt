@@ -13,6 +13,7 @@ import com.hydrachat.app.reminder.ReminderScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicInteger
 
 class AppContainer(app: Application) {
@@ -23,6 +24,18 @@ class AppContainer(app: Application) {
     val repository = HydraRepository(database, settings, OfflineLines(app), GeminiClient(PromptLibrary.fromAssets(app)), proxy)
     val scheduler = ReminderScheduler(app, settings, repository::isAiAvailable)
     val screenVisibility = ScreenVisibility()
+
+    init {
+        if (settings.hasMigratedFromWorkHours) {
+            scheduler.scheduleNext()
+            appScope.launch { repository.recordBotMessage(SCHEDULE_MOVED_NOTICE) }
+        }
+    }
+
+    private companion object {
+        const val SCHEDULE_MOVED_NOTICE = "Giờ mình nhắc bạn uống nước từ lúc thức dậy tới 2 tiếng trước khi ngủ, " +
+            "không chỉ trong giờ làm nữa. Bạn chỉnh giờ thức dậy và đi ngủ trong phần Cài đặt nha ⏰"
+    }
 }
 
 /** Counts started MainActivity instances: a new one starts before the old one stops, so a flag would flicker. */
